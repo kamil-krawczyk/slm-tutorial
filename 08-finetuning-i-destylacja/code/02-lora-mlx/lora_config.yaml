@@ -1,0 +1,20 @@
+# plik: 02-lora-mlx/lora_config.yaml
+model: "mlx-community/Qwen3-4B-4bit"
+train: true
+fine_tune_type: lora
+data: "/tmp/m8_dane"
+seed: 42
+num_layers: 8
+batch_size: 2
+iters: 40
+val_batches: 3
+learning_rate: 1e-4
+steps_per_report: 10
+steps_per_eval: 20
+adapter_path: "/tmp/m8_adapter_klauzule"
+max_seq_length: 512
+mask_prompt: true
+lora_parameters:
+  rank: 8
+  scale: 20.0
+  dropout: 0.05

@@ -1,0 +1,49 @@
+# Ciężkie wagi modeli i pliki binarne (nigdy nie commitować!)
+*.gguf
+*.safetensors
+*.bin
+*.pt
+*.pth
+*.onnx
+*.tflite
+*.npz
+
+# Artefakty audio i wideo
+*.wav
+*.mp3
+*.flac
+*.ogg
+*.m4a
+*.mp4
+*.mov
+*.mkv
+*.webm
+
+# Środowiska Python / uv
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Artefakty budowania Go / Dart / Flutter
+bin/
+build/
+.dart_tool/
+.flutter-plugins
+.flutter-plugins-dependencies
+.packages
+*.app/
+*.dmg
+
+# Lokalny stan baz danych i cache
+*.db
+*.sqlite
+*.sqlite3
+.cache/
+tmp/
+
+# Systemowe i edytorowe
+.DS_Store
+.idea/
+.vscode/
+*.swp

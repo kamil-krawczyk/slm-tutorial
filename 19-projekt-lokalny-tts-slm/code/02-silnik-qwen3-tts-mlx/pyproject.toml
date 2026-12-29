@@ -1,0 +1,10 @@
+[project]
+name = "silnik-qwen3-tts-mlx"
+version = "0.1.0"
+description = "Lokalny silnik Qwen3-TTS (Apache 2.0) w MLX-Audio (MIT) + normalizator polskiego tekstu"
+requires-python = ">=3.11,<3.13"
+dependencies = [
+    "mlx-audio>=0.6.0",
+    "soundfile>=0.13.0",
+    "numpy>=2.0.0",
+]

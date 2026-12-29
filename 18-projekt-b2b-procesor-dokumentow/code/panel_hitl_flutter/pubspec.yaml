@@ -1,0 +1,19 @@
+# plik: panel_hitl_flutter/pubspec.yaml
+name: panel_hitl_flutter
+description: "Opcjonalny panel zatwierdzeń HITL (Human-in-the-Loop) dla Bezpiecznego Procesora Dokumentów On-Premise."
+publish_to: 'none'
+version: 1.0.0+1
+
+environment:
+  sdk: ^3.14.0
+
+dependencies:
+  flutter:
+    sdk: flutter
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+
+flutter:
+  uses-material-design: true
