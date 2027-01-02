@@ -382,12 +382,12 @@ W zaledwie **`4,36 sekundy`** w 100% lokalnie `Qwen3-VL-4B-Instruct` odczytał z
 | Model domyślny NEO i PRO | `unsloth/Qwen3-VL-4B-Instruct-GGUF:Q4_K_M` + `mmproj-BF16.gguf` (`3,18 GiB`, Apache 2.0) |
 | Rozmiar wejściowego obrazu | Skaluj dłuższy bok do `1024–1536 px` (krótszy TTFT, mniejszy KV Cache) |
 | Format wyjścia | Zawsze łącz `image_url` (base64) z `response_format: json_schema` |
-| Ochrona przed błędem odczytu cyfr | Zawsze sprawdzaj w Go `netto + VAT == brutto` oraz `suma(pozycje) == brutto` |
+| Ochrona przed błędem odczytu cyfr | Zawsze sprawdzaj w kodzie aplikacji `netto + VAT == brutto` oraz `suma(pozycje) == brutto` |
 
 ## Podsumowanie
 
 1. Lokalne modele **VLM** (`Qwen3-VL-4B-Instruct`, Apache 2.0) w połączeniu z projektorem wizyjnym `--mmproj` i **JSON Schema** zamieniają obraz faktury w gotowy, ustrukturyzowany JSON w jednym kroku (`4,36 s` na M4 Pro).
-2. Deterministyczna walidacja arytmetyczna w Go (spójność podatku VAT oraz sumy wszystkich pozycji z kwotą brutto) stanowi kluczową barierę przeciw pojedynczym pomyłkom OCR w cyfrach.
+2. Deterministyczna walidacja arytmetyczna w kodzie aplikacji (spójność podatku VAT oraz sumy wszystkich pozycji z kwotą brutto) stanowi kluczową barierę przeciw pojedynczym pomyłkom OCR w cyfrach.
 3. W **Lekcji 2** dodamy drugą modalność: offline’ową transkrypcję mowy po polsku (**`whisper.cpp`**) połączoną z ekstrakcją zadań ze spotkania oraz przegląd lokalnych silników **TTS**.
 
 <!-- nawigacja -->

@@ -115,7 +115,7 @@ Dlaczego w firmie obsługującej naraz 30 lub 100 pracowników na serwerze z kar
 Jeśli słyszałeś wcześniej o **LM Studio**, **Jan** albo **Open WebUI**, warto jasno oddzielić **silnik inferencji** od **aplikacji okienkowej/webowej (GUI)**:
 - **LM Studio** i **Jan** to aplikacje desktopowe dające wygodny interfejs czatu i wyszukiwarkę plików z Hugging Face jednym kliknięciem — **pod spodem używają dokładnie tych samych silników (`llama.cpp` oraz Apple MLX)** i również potrafią wystawić lokalny serwer `/v1/chat/completions`.
 - **Open WebUI** (dawniej *Ollama WebUI*) to samo-hostowany interfejs przeglądarkowy przypominający ChatGPT, który podłącza się do uruchomionej obok **Ollamy**, `llama-server` lub `vLLM`.
-- **Kiedy używać GUI, a kiedy gołego silnika:** nakładki GUI są świetne do szybkich, ręcznych eksperymentów z promptami na własnym komputerze. Natomiast gdy budujesz własną aplikację produkcyjną (serwis B2B w Go z twardym RBAC, PII Vault, MLS i testami automatycznymi), pomijasz nakładki GUI i rozmawiasz bezpośrednio z silnikiem (`llama-server`, `mlx_lm.server`, `vLLM`), aby kontrolować każdą flagę pamięci, limit kolejki i ścieżkę audytu.
+- **Kiedy używać GUI, a kiedy gołego silnika:** nakładki GUI są świetne do szybkich, ręcznych eksperymentów z promptami na własnym komputerze. Natomiast gdy budujesz własną aplikację produkcyjną (np. serwis B2B z twardym RBAC, PII Vault, MLS i testami automatycznymi), pomijasz nakładki GUI i rozmawiasz bezpośrednio z silnikiem (`llama-server`, `mlx_lm.server`, `vLLM`), aby kontrolować każdą flagę pamięci, limit kolejki i ścieżkę audytu.
 
 ## 5. Wspólny klient SSE w Go: `llama-server` kontra `mlx_lm.server`
 
@@ -369,7 +369,7 @@ Zwróć uwagę na fascynujący detal w tych liczbach — oba silniki wygrały w 
 - **`llama-server`** miał **krótszy TTFT** (`88 ms` na zimno i zaledwie `13–14 ms` przy ponownym użyciu tego samego promptu) — bo jest napisany w natywnym C++, bez narzutu serializacji JSON i pętli HTTP w Pythonie, a dodatkowo domyślnie włącza agresywny *prompt cache*.
 - **`mlx_lm.server`** miał **wyższą prędkość generowania** (`84,1–84,5 tok/s` vs `78,7–78,8 tok/s`, ok. **+7% szybciej** przez HTTP) i krótszy czas całkowity dla 96 tokenów, a przy dłuższych odpowiedziach (np. 500 tokenów) przewaga w *decode* jeszcze bardziej zniweluje kilkadziesiąt milisekund różnicy na starcie.
 
-> **W produkcji:** spójrz na to, jak płynnie przeszliśmy z `llama-server` na `mlx_lm.server` — nie zmieniliśmy ani jednej linijki kodu w Go, tylko flagi `-url` i `-model`. W prawdziwych aplikacjach **zawsze opieraj integrację o warstwę abstrakcji `/v1/chat/completions`** (albo interfejs w Go): dzięki temu podczas developmentu możesz korzystać z Ollamy lub MLX, na desktopie klienta wbudować `llama-server`, a na serwerze GPU firmy przełączyć się na `vLLM` samą zmianą konfiguracji!
+> **W produkcji:** spójrz na to, jak płynnie przeszliśmy z `llama-server` na `mlx_lm.server` — nie zmieniliśmy ani jednej linijki kodu w Go, tylko flagi `-url` i `-model`. W prawdziwych aplikacjach **zawsze opieraj integrację o warstwę abstrakcji `/v1/chat/completions`** (własny interfejs klienta w aplikacji): dzięki temu podczas developmentu możesz korzystać z Ollamy lub MLX, na desktopie klienta wbudować `llama-server`, a na serwerze GPU firmy przełączyć się na `vLLM` samą zmianą konfiguracji!
 
 ## Ćwiczenia
 

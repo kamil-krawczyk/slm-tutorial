@@ -236,7 +236,7 @@ llama-server -m Qwen3-4B-Q4_K_M.gguf \
   --host 127.0.0.1 --port 8080
 ```
 
-Aplikacja w Go może wtedy w locie przełączać aktywny adapter (lub jego skalę `0.0..1.0`) jednym wywołaniem `POST /lora-adapters` bez przeładowywania `2,32 GiB` wag!
+Aplikacja może wtedy w locie przełączać aktywny adapter (lub jego skalę `0.0..1.0`) jednym wywołaniem `POST /lora-adapters` bez przeładowywania `2,32 GiB` wag!
 
 ## 4. Przegląd metod alignmentu: DPO i GRPO
 
@@ -268,7 +268,7 @@ Klasyczny fine-tuning LoRA (SFT — *Supervised Fine-Tuning*) uczy model naślad
 | Trening LoRA / QLoRA na Macu | `mlx_lm.lora --config lora_config.yaml` | Zawsze ustawiaj `mask_prompt: true` i monitoruj `val_loss` |
 | Eksport do GGUF | `mlx_lm.fuse --dequantize --export-gguf` + `llama-quantize` | Kwantyzuj wynikowy F16 do `Q4_K_M` pod profil NEO |
 | Hot-swapping wielu zadań na 8 GB | `llama-server --lora a.gguf,b.gguf --lora-init-without-apply` | Przełączanie przez `POST /lora-adapters`, ~15 MiB na adapter |
-| Wyrównanie preferencji / weryfikacja | **DPO** (pary `chosen/rejected`) / **GRPO** (nagrody z testów) | Wybieraj GRPO, gdy masz deterministyczny walidator w Go |
+| Wyrównanie preferencji / weryfikacja | **DPO** (pary `chosen/rejected`) / **GRPO** (nagrody z testów) | Wybieraj GRPO, gdy masz deterministyczny walidator (testy, schemat, reguły) |
 
 ## Podsumowanie
 

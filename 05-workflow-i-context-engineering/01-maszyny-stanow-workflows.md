@@ -25,7 +25,7 @@ prerequisites:
 
 W mediach branżowych dominuje wizja „autonomicznego agenta AI”: dajesz modelowi opis celu, dziesięć narzędzi i pętlę `while !done`, licząc na to, że sam ułoży plan, poprawi błędy i dowiezie wynik. Na gigantycznych modelach chmurowych to podejście czasem działa — choć nawet tam bywa nieprzewidywalne i drogie. Na lokalnych SLM (`1.5B–8B`) otwarta autonomia **prawie zawsze kończy się katastrofą produkcyjną**.
 
-W praktyce możesz jednak osiągnąć na `Qwen3-4B` niezawodność bliską 100% — pod warunkiem, że **odwrócisz kontrolę**: to nie model steruje przebiegiem programu, lecz **twój deterministyczny kod w Go prowadzi maszynę stanów**, a mały model pełni w niej rolę wyspecjalizowanych, krótkich mikro-funkcji na pojedynczych krokach.
+W praktyce możesz jednak osiągnąć na `Qwen3-4B` niezawodność bliską 100% — pod warunkiem, że **odwrócisz kontrolę**: to nie model steruje przebiegiem programu, lecz **deterministyczny kod aplikacji prowadzi maszynę stanów**, a mały model pełni w niej rolę wyspecjalizowanych, krótkich mikro-funkcji na pojedynczych krokach.
 
 ## 1. Dlaczego wolne agenty zawodzą na modelach `1B–8B`?
 
@@ -38,13 +38,13 @@ Powodów porażki otwartych pętli agentowych (*ReAct: Thought → Action → Ob
 
 ## 2. Wzorzec produkcyjny: `Router → Ekstraktor → Walidator → Generator`
 
-Zamiast otwartej pętli budujemy w Go **jawną maszynę stanów** z ograniczoną liczbą przejść i twardym stanem awaryjnym `ESKALACJA_DO_CZLOWIEKA`:
+Zamiast otwartej pętli budujemy **jawną maszynę stanów** z ograniczoną liczbą przejść i twardym stanem awaryjnym `ESKALACJA_DO_CZLOWIEKA`:
 
 ```mermaid
 flowchart LR
     S[START] --> R[KLASYFIKACJA<br/>Router JSON]
     R --> E[EKSTRAKCJA<br/>JSON Schema]
-    E --> V{WALIDACJA<br/>Reguły w Go}
+    E --> V{WALIDACJA<br/>Reguły w kodzie}
     V -- "błędy & próba < max" --> E
     V -- "błędy & limit wyczerpany" --> X[ESKALACJA_DO_CZLOWIEKA]
     V -- "OK" --> G[GENERACJA<br/>Szkic odpowiedzi]
@@ -54,7 +54,7 @@ flowchart LR
 Przyjrzyj się odpowiedzialności każdego stanu — zauważ, jak mało musi umieć model w pojedynczym kroku:
 - **`KLASYFIKACJA` (Router):** jedno proste zadanie ze sztywnym JSON Schema (`REKLAMACJA | FAKTURA | AWARIA`), maks. `32` tokeny. Model nie musi rozumieć jeszcze ani kwot, ani formatu numeru zamówienia.
 - **`EKSTRAKCJA`:** wydobywa pola `nr_zamowienia`, `kwota_pln`, `priorytet` i `streszczenie` zgodnie z JSON Schema.
-- **`WALIDACJA` (czysty kod Go — ZERO AI!):** sprawdza reguły biznesowe firmy, których model nie musi pamiętać na pamięć, np. format numeru `^ZAM-\d{4}-\d{3,}$`, dodatnią kwotę przy reklamacji oraz **regułę polityki firmy**: *każda sprawa powyżej `5 000 PLN` musi dostać priorytet `WYSOKI` — nawet jeśli sam klient w mailu napisał „sprawa nie jest pilna”!*
+- **`WALIDACJA` (czysty kod aplikacji — ZERO AI!):** sprawdza reguły biznesowe firmy, których model nie musi pamiętać na pamięć, np. format numeru `^ZAM-\d{4}-\d{3,}$`, dodatnią kwotę przy reklamacji oraz **regułę polityki firmy**: *każda sprawa powyżej `5 000 PLN` musi dostać priorytet `WYSOKI` — nawet jeśli sam klient w mailu napisał „sprawa nie jest pilna”!*
 - **Pętla samonaprawcza (*retry with error feedback*):** jeśli walidator zwróci błędy, maszyna **nie poddaje się i nie zgaduje w ciemno** — dopisuje konkretny, precyzyjny komunikat błędu walidacji do promptu kolejnej próby ekstrakcji (np. *„dla kwoty 7800.00 PLN (> 5000 PLN) priorytet musi wynosić WYSOKI (otrzymano NISKI)”*). Małe modele `4B` są zaskakująco dobre w poprawianiu **konkretnego, wskazanego palcem błędu**!
 - **`ESKALACJA_DO_CZLOWIEKA`:** jeśli po `maksProb` (np. `3`) rekord nadal nie spełnia reguł (bo w mailu w ogóle zabrakło numeru zamówienia), maszyna kończy deterministycznie w stanie eskalacji, zamiast zmyślać dane i wysyłać błędną odpowiedź klientowi.
 - **`GENERACJA`:** dostaje na wejście **wyłącznie zweryfikowany JSON** (nie surowy, chaotyczny mail!) i w 3 zdaniach układa uprzejmy szkic odpowiedzi.
@@ -419,13 +419,13 @@ Dokładnie tak działa produkcyjna maszyna stanów na małym modelu:
 2. Deterministyczny walidator `WalidujZgloszenie` w Go odrzucił rekord z jasnym powodem (`dla kwoty 7800.00 PLN (> 5000 PLN) priorytet musi wynosić WYSOKI`).
 3. Pętla samonaprawcza wysłała ten komunikat z powrotem do kroku `EKSTRAKCJA` — w drugiej próbie model poprawił priorytet na `WYSOKI` i dopisał zwięzłe uzasadnienie w streszczeniu, dzięki czemu cały pipeline domknął się czysto w stanie `GOTOWE`!
 
-> **W produkcji:** pamiętaj o dwóch regułach higieny pętli samonaprawczej. Po pierwsze, **nie doklejaj nieskończonej historii wszystkich nieudanych prób** — przekazuj wyłącznie oryginalne wejście i błędy z ostatniej próby, żeby nie zaśmiecać kontekstu. Po drugie, **ustal sztywny limit `maksProb` (`2–3`)** i loguj liczbę prób naprawy oraz ścieżkę przejść `SciezkaStanow` jako metrykę obserwowalności (Moduł 11): jeśli odsetek napraw przekracza 15–20%, to znak, że warto doprecyzować prompt ekstrakcji albo przenieść prostą regułę (jak podbicie priorytetu powyżej 5 000 PLN) bezpośrednio do deterministycznej funkcji normalizującej w Go! Dzięki zapisywaniu dokładnej listy stanów w logach diagnostycznych możesz po wdrożeniu w sekundę policzyć, który krok najczęściej wymaga poprawki, ile kosztuje średnio jedno zgłoszenie w tokenach i które przypadki kończą się eskalacją do pracownika.
+> **W produkcji:** pamiętaj o dwóch regułach higieny pętli samonaprawczej. Po pierwsze, **nie doklejaj nieskończonej historii wszystkich nieudanych prób** — przekazuj wyłącznie oryginalne wejście i błędy z ostatniej próby, żeby nie zaśmiecać kontekstu. Po drugie, **ustal sztywny limit `maksProb` (`2–3`)** i loguj liczbę prób naprawy oraz ścieżkę przejść `SciezkaStanow` jako metrykę obserwowalności (Moduł 11): jeśli odsetek napraw przekracza 15–20%, to znak, że warto doprecyzować prompt ekstrakcji albo przenieść prostą regułę (jak podbicie priorytetu powyżej 5 000 PLN) bezpośrednio do deterministycznej funkcji normalizującej w kodzie aplikacji! Dzięki zapisywaniu dokładnej listy stanów w logach diagnostycznych możesz po wdrożeniu w sekundę policzyć, który krok najczęściej wymaga poprawki, ile kosztuje średnio jedno zgłoszenie w tokenach i które przypadki kończą się eskalacją do pracownika.
 
 ## Ćwiczenia
 
 1. **Test ścieżki `ESKALACJA_DO_CZLOWIEKA` na żywym modelu.** Dodaj w `main.go` trzecie zgłoszenie bez żadnego numeru zamówienia (np. `"Dzień dobry, coś nie działa mi w panelu od rana, proszę o pomoc."`) i uruchom program. Czy maszyna kończy bezpiecznie w stanie `ESKALACJA_DO_CZLOWIEKA` po 3 próbach, czy model próbuje zmyślić fikcyjny numer `ZAM-2026-001`? *(Jeśli model zmyśli numer — dodaj w walidatorze sprawdzenie, czy cyfry numeru zamówienia faktycznie występują w oryginalnym tekście zgłoszenia!)*
 2. **Dodanie kroku audytu PII przed `GENERACJA`.** Połącz wiedzę z Modułu 4: wstaw pomiędzy `START` a `KLASYFIKACJA` stan `GUARDRAIL`, który odrzuca zgłoszenia z wykrytym wzorcem Prompt Injection jeszcze przed pierwszym wywołaniem LLM.
-3. **Analiza rachunku niezawodności.** Porównaj dwa podejścia dla 4-krokowego procesu na modelu 4B: *(a)* wolny agent bez walidacji (skuteczność kroku `85%`), *(b)* maszyna stanów z walidatorem Go i 1 automatyczną próbą naprawy (skuteczność 1. próby `85%`, skuteczność naprawy przy czytelnym błędzie `90%`). Policz prawdopodobieństwo sukcesu całego kroku ekstrakcji po dodaniu jednej pętli samonaprawczej.
+3. **Analiza rachunku niezawodności.** Porównaj dwa podejścia dla 4-krokowego procesu na modelu 4B: *(a)* wolny agent bez walidacji (skuteczność kroku `85%`), *(b)* maszyna stanów z deterministycznym walidatorem i 1 automatyczną próbą naprawy (skuteczność 1. próby `85%`, skuteczność naprawy przy czytelnym błędzie `90%`). Policz prawdopodobieństwo sukcesu całego kroku ekstrakcji po dodaniu jednej pętli samonaprawczej.
 
 <details><summary>Rozwiązania referencyjne</summary>
 
@@ -437,16 +437,16 @@ Dokładnie tak działa produkcyjna maszyna stanów na małym modelu:
 
 ## Ściągawka
 
-| Element architektury | Wolny agent (*ReAct*) na SLM | Maszyna stanów (*Workflow*) w Go |
+| Element architektury | Wolny agent (*ReAct*) na SLM | Maszyna stanów (*Workflow*) |
 |---|---|---|
-| Kto decyduje o kolejnym kroku? | Model (niedeterministycznie) | **Kod aplikacji Go** (jawny `switch` / graf stanów) |
-| Koszt błędu pojedynczego kroku | Pętla lub cichy zły wynik | **Walidator Go + pętla *error feedback*** (`maksProb=2–3`) |
+| Kto decyduje o kolejnym kroku? | Model (niedeterministycznie) | **Kod aplikacji** (jawny `switch` / graf stanów) |
+| Koszt błędu pojedynczego kroku | Pętla lub cichy zły wynik | **Deterministyczny walidator + pętla *error feedback*** (`maksProb=2–3`) |
 | Testowalność w CI/CD | Bardzo trudna | **100% testów jednostkowych** przez interfejs `KlientLLM` |
 | Brak danych w wejściu | Częsta halucynacja | Jawny stan końcowy **`ESKALACJA_DO_CZLOWIEKA`** |
 
 ## Podsumowanie
 
-1. Na małych modelach `1B–8B` otwarte agenty gubią cel i wpadają w pętle; niezawodność daje dopiero **maszyna stanów sterowana kodem Go** (`Router → Ekstraktor → Walidator → Generator`).
+1. Na małych modelach `1B–8B` otwarte agenty gubią cel i wpadają w pętle; niezawodność daje dopiero **maszyna stanów sterowana kodem aplikacji** (`Router → Ekstraktor → Walidator → Generator`).
 2. **Pętla samonaprawcza (*retry with error feedback*)** wykryła w naszym teście na `Qwen3-4B` zbyt niski priorytet przy reklamacji na `7 800 PLN` i w jednej iteracji poprawiła rekord do stanu `GOTOWE`.
 3. Zawsze dodawaj twardy stan **`ESKALACJA_DO_CZLOWIEKA`** po wyczerpaniu limitu prób oraz weryfikuj, czy model nie zmyślił brakujących danych pod presją walidatora.
 4. Kiedy maszyna stanów i rozmowa działają dłużej na profilu `neo` (8 GB), pojawia się problem ciasnego okna kontekstowego `4k–8k` — rozwiążemy go w **Lekcji 2** za pomocą **Context Engineeringu** i lokalnego magazynu faktów w SQLite.

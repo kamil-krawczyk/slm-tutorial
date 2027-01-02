@@ -30,14 +30,14 @@ W rozmowie telefonicznej opóźnienie powyżej `1,5–2,0 s` od końca zdania ro
 ```mermaid
 flowchart LR
     MIC["Audio 16 kHz + VAD<br/>(~150 ms detekcja ciszy)"] --> STT["Lokalny STT (whisper.cpp / Parakeet)<br/>(~200–350 ms)"]
-    STT --> PII["PIIVault w Go (< 1 ms)<br/>(maskowanie PESEL/kart w locie)"]
+    STT --> PII["PIIVault (< 1 ms)<br/>(maskowanie PESEL/kart w locie)"]
     PII --> SLM["SLM (NEO 4B, /no_think)<br/>TTFT ~65–150 ms"]
     SLM --> TTS["Streaming TTS (Moduł 19)<br/>TTFA ~150–300 ms"]
 ```
 
 Łączny budżet od końca wypowiedzi klienta do pierwszego dźwięku odpowiedzi zamyka się w **`~570–950 ms`** (przy strumieniowaniu zdań z SLM bezpośrednio do dekodera TTS). Dwie krytyczne zasady produkcyjne:
 1. **Maskowanie PII w locie przed logowaniem:** transkrypcja ze STT przechodzi przez `PIIVault` z Modułu 13 w `< 1 ms`, zanim trafi do logu audytowego lub CRM — numery kart i PESEL podawane przez telefon nie zapisują się otwartym tekstem.
-2. **Obsługa *barge-in* (przerwania rozmowy):** gdy detektor mowy (VAD) wykryje, że rozmówca zaczął mówić w trakcie odtwarzania odpowiedzi, serwer w Go natychmiast wywołuje `cancel()` na `context.Context` aktywnego żądania SLM i strumienia TTS (mechanizm z [Modułu 19, Lekcja 3](../19-projekt-lokalny-tts-slm/03-serwer-tts-streaming-go.md)), zwalniając slot KV w `llama-server`.
+2. **Obsługa *barge-in* (przerwania rozmowy):** gdy detektor mowy (VAD) wykryje, że rozmówca zaczął mówić w trakcie odtwarzania odpowiedzi, serwer aplikacji natychmiast przerywa aktywne żądanie SLM i strumień TTS (w Go przez `cancel()` na `context.Context` — mechanizm z [Modułu 19, Lekcja 3](../19-projekt-lokalny-tts-slm/03-serwer-tts-streaming-go.md)), zwalniając slot KV w `llama-server`.
 
 ## 2. Techniczne playbooki sektorowe
 
@@ -54,7 +54,7 @@ Poniżej znajduje się pięć skondensowanych wzorców wdrożeniowych. Każdy wy
 - **Kluczowe testy:** 0 wycieków między najemcami, 0 zmyślonych indeksów `[n]`, test integralności łańcucha audytowego.
 
 ### Playbook 3: Finanse i ubezpieczenia
-- **Architektura:** VLM/OCR (Moduł 7) → JSON Schema (Moduł 4) → deterministyczny *3-way match* w Go (`int64`, Lekcja 1) → kolejka ERP z `idempotency_key` + kolejka HITL + `PIIVault` (IBAN mod 97, Luhn, PESEL).
+- **Architektura:** VLM/OCR (Moduł 7) → JSON Schema (Moduł 4) → deterministyczny *3-way match* w kodzie aplikacji (arytmetyka w groszach, Lekcja 1) → kolejka ERP z `idempotency_key` + kolejka HITL + `PIIVault` (IBAN mod 97, Luhn, PESEL).
 - **Główne ryzyka:** błędy arytmetyczne modelu, podwójne księgowanie przy ponowieniu, wyciek numerów kont i kart do logów.
 - **Kluczowe testy:** zestaw przypadków *3-way match* (100% wykrytych niezgodności WZ/cen/sum), test idempotencji ERP, test mutacyjny maskowania IBAN/kart.
 

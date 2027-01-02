@@ -25,7 +25,7 @@ prerequisites:
 
 Mały model językowy zna gramatykę języka polskiego i podstawy programowania, ale **nie ma dostępu do aktualnych danych twojej firmy**: nie wie, ile stacji dokujących `SKU-303` leży dziś na magazynie ani ile wynosi ich aktualna cena netto. Co więcej, modele językowe są słabymi kalkulatorami — przy mnożeniu i podatkach łatwo o drobną pomyłkę arytmetyczną.
 
-Jeśli po prostu poprosisz mały model o odpowiedź, włączy się mechanizm halucynacji z Modułu 1: model zmyśli cenę albo pomyli kwotę brutto. Rozwiązaniem jest **wywoływanie narzędzi (*Function Calling / Tool Use*)** — a gdy narzędzi przybywa i chcesz je współdzielić między backendem w Go, aplikacją desktopową i lokalnym edytorem, standardem łączącym te światy jest **MCP (*Model Context Protocol*)**.
+Jeśli po prostu poprosisz mały model o odpowiedź, włączy się mechanizm halucynacji z Modułu 1: model zmyśli cenę albo pomyli kwotę brutto. Rozwiązaniem jest **wywoływanie narzędzi (*Function Calling / Tool Use*)** — a gdy narzędzi przybywa i chcesz je współdzielić między backendem, aplikacją desktopową i lokalnym edytorem, standardem łączącym te światy jest **MCP (*Model Context Protocol*)**.
 
 ## 1. Jak działa Tool Use i czym jest lokalny MCP?
 
@@ -42,7 +42,7 @@ Wbrew mylącej nazwie *Function Calling*, **model językowy nigdy sam niczego ni
 ```
 
 Dlaczego warto rozdzielić **Hosta MCP** (kod rozmawiający z `llama-server`) od **Serwera MCP** (osobny proces komunikujący się po `stdin`/`stdout` ramkami **JSON-RPC 2.0**)?
-- **Standaryzacja:** ten sam lokalny serwer MCP (np. dostęp tylko-do-odczytu do firmowej bazy SQLite, magazynu albo katalogu faktur) podepniesz bez zmian pod swój backend w Go, pod aplikację desktopową albo pod dowolnego klienta wspierającego MCP.
+- **Standaryzacja:** ten sam lokalny serwer MCP (np. dostęp tylko-do-odczytu do firmowej bazy SQLite, magazynu albo katalogu faktur) podepniesz bez zmian pod swój backend, pod aplikację desktopową albo pod dowolnego klienta wspierającego MCP.
 - **Izolacja procesu i uprawnień:** serwer MCP działa jako oddzielny proces z własną białą listą narzędzi — jeśli narzędzie nie istnieje na liście (`usun_baze`), serwer zwraca kontrolowany błąd `"isError": true`, a sam Host zawsze narzuca twardy limit iteracji (np. maks. `4` kroki), żeby mały model nigdy nie wpadł w nieskończoną pętlę wywołań.
 
 ### Jak projektować definicje narzędzi pod małe modele (1.5B–8B)?
@@ -576,7 +576,7 @@ Zwróć uwagę na czystość tej pętli:
 - **Krok 2:** dopiero po zobaczeniu `410` wywołał kalkulator `oblicz_brutto` i otrzymał bezbłędne `1 512,90 PLN`.
 - **Krok 3:** nie potrzebował już narzędzi — złożył zwięzłą, prawdziwą odpowiedź po polsku.
 
-> **W produkcji:** pamiętaj, że samo `llama-server 1.1.1` udostępnia również eksperymentalne flagi `--mcp-servers-config` oraz `--tools`, jednak w aplikacjach komercyjnych (backendy Go, aplikacje desktopowe) **zdecydowanie bezpieczniej jest trzymać pętlę narzędzi i hosta MCP w twoim własnym kodzie aplikacji**. Dzięki temu masz pełne logowanie audytowe każdego `tools/call`, twarde limity liczby iteracji, kontrolę uprawnień (następna lekcja!) oraz brak ryzyka przypadkowego wystawienia wbudowanych narzędzi systemowych serwera.
+> **W produkcji:** pamiętaj, że samo `llama-server 1.1.1` udostępnia również eksperymentalne flagi `--mcp-servers-config` oraz `--tools`, jednak w aplikacjach komercyjnych (backendy serwerowe, aplikacje desktopowe) **zdecydowanie bezpieczniej jest trzymać pętlę narzędzi i hosta MCP w twoim własnym kodzie aplikacji**. Dzięki temu masz pełne logowanie audytowe każdego `tools/call`, twarde limity liczby iteracji, kontrolę uprawnień (następna lekcja!) oraz brak ryzyka przypadkowego wystawienia wbudowanych narzędzi systemowych serwera.
 
 ## Ćwiczenia
 
@@ -599,7 +599,7 @@ Zwróć uwagę na czystość tej pętli:
 | Liczba narzędzi w jednym wywołaniu | Maksymalnie **3–7 prostych narzędzi** (większa liczba gubi mały model i zjada kontekst) |
 | Kolejność zależnych narzędzi | Ustaw `"parallel_tool_calls": false` i opisz kolejność w prompcie systemowym |
 | Transport lokalnego MCP | JSON-RPC 2.0 po `stdio` (`initialize` → `tools/list` → `tools/call`) |
-| Bezpieczniki w Hoscie Go | Twardy limit kroków (`<= 4`), timeout `context.WithTimeout`, biała lista po stronie serwera MCP |
+| Bezpieczniki w Hoscie MCP | Twardy limit kroków (`<= 4`), timeout żądania (np. `context.WithTimeout` w Go), biała lista po stronie serwera MCP |
 
 ## Podsumowanie
 

@@ -364,7 +364,7 @@ Gotowe! Zaakceptowano: 24 (train=18, valid=6) | Odrzucono: 0 | Katalog: /tmp/m8_
 
 1. **Jakość nauczyciela `32B` vs `14B`:** `Qwen3-32B` (szczególnie po dopisaniu 1-zdaniowej definicji `NISKIE = standardowy, zbalansowany zapis rynkowy`) znacznie rzadziej zawyża ryzyko rutynowych klauzul (14 dni płatności, 60 dni wypowiedzenia) i generuje jeszcze bardziej naturalny polski język prawniczy.
 2. **Kontrola balansu klas:** zlicz `licznik[ocena.Ryzyko]++` w pętli i sprawdź `float64(cnt)/float64(len(zaakceptowane)) < 0.15`; jeśli klasa `NISKIE` jest niedoreprezentowana, wygeneruj dodatkowe klauzule bezpieczne przed uruchomieniem LoRA.
-3. **Drzewo decyzyjne:** *(a)* **RAG / Tool Use** (dane zmieniają się codziennie — nigdy nie wpiekaj cennika w wagi!), *(b)* **Fine-tuning LoRA (destylacja PRO → NEO)** (kompresja długiego promptu domenowego w 15 MiB adapter przyspiesza masowe przetwarzanie na 8 GB RAM), *(c)* **Structured Outputs (JSON Schema) + walidator Go** (zero potrzeby treningu).
+3. **Drzewo decyzyjne:** *(a)* **RAG / Tool Use** (dane zmieniają się codziennie — nigdy nie wpiekaj cennika w wagi!), *(b)* **Fine-tuning LoRA (destylacja PRO → NEO)** (kompresja długiego promptu domenowego w 15 MiB adapter przyspiesza masowe przetwarzanie na 8 GB RAM), *(c)* **Structured Outputs (JSON Schema) + deterministyczny walidator w aplikacji** (zero potrzeby treningu).
 
 </details>
 
@@ -374,7 +374,7 @@ Gotowe! Zaakceptowano: 24 (train=18, valid=6) | Odrzucono: 0 | Katalog: /tmp/m8_
 |---|---|
 | Drzewo decyzyjne | Wyłącz najpierw: Prompting → JSON Schema → Workflow → RAG |
 | Licencja nauczyciela i ucznia | Obie muszą być permisywne (**Apache 2.0 / MIT**) — zakaz destylacji z Llama! |
-| Rejection Sampling | Waliduj każdą odpowiedź nauczyciela kodem Go przed zapisem do `train.jsonl` |
+| Rejection Sampling | Waliduj każdą odpowiedź nauczyciela deterministycznym kodem przed zapisem do `train.jsonl` |
 | Podział zbioru | Zawsze oddzielaj `valid.jsonl` (niepokazywane podczas treningu) do wykrycia przeuczenia |
 
 ## Podsumowanie

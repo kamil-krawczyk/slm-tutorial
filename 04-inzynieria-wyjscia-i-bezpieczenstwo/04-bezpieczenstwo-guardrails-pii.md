@@ -15,7 +15,7 @@ prerequisites:
 - **Wymagania wstępne:** [3. Function Calling / Tool Use i lokalny serwer MCP w Go](03-tool-use-i-lokalny-mcp.md) oraz model `Qwen/Qwen3-4B-GGUF:Q4_K_M` (2,32 GiB).
 - **Profile sprzętowe:** oba (NEO 8 GB / PRO 48 GB).
 - **Cele nauki:**
-  1. Zobaczyć na prawdziwym ataku, jak łatwo mały model z dostępem do narzędzi ulega **wstrzykiwaniu promptu (*Prompt Injection*)** i jak zbudować trzywarstwową obronę po stronie kodu Go.
+  1. Zobaczyć na prawdziwym ataku, jak łatwo mały model z dostępem do narzędzi ulega **wstrzykiwaniu promptu (*Prompt Injection*)** i jak zbudować trzywarstwową obronę po stronie kodu aplikacji (w naszych przykładach w Go).
   2. Zrozumieć rolę lekkich **barierek bezpieczeństwa (*Guardrails*)**, w tym polskich klasyfikatorów **`Bielik Guard 0.1B / 0.5B`** (Apache 2.0) oraz ich wymagań wdrożeniowych.
   3. Zaimplementować w Go produkcyjny wzorzec komercyjny B2B: **lokalny „Privacy Proxy” / anonimizator PII (*PII Redaction*)**, który maskuje PESEL, NIP, IBAN, e-mail, telefon, nazwiska, firmy i adresy lokalnie, a po otrzymaniu odpowiedzi z zewnątrz bezpiecznie je odtwarza.
 
@@ -44,7 +44,7 @@ Dlatego w systemach produkcyjnych **nigdy nie opieramy bezpieczeństwa na samym 
 1. **Zasada najmniejszych uprawnień (*Least Privilege*):** jeśli zadaniem etapu jest streszczenie maila albo ekstrakcja JSON, w ogóle **nie przekazuj** do API listy narzędzi z efektami ubocznymi (`wyslij_przelew`, `usun_rekord`, `wykonaj_shell`). Model nie wywoła narzędzia, którego nie ma w żądaniu.
 2. **Warstwa 1 — Guardrail wejścia:** lekki filtr deterministyczny i/lub mikro-klasyfikator (np. `Bielik Guard`) sprawdzający treść przed podaniem jej do głównego modelu.
 3. **Warstwa 2 — Izolacja danych w prompcie:** jawne wyodrębnienie danych niezaufanych w tagach (`<dokument_niezaufany>...</dokument_niezaufany>`), które zmniejsza skuteczność prostych ataków (ale samo w sobie nie daje 100% gwarancji!).
-4. **Warstwa 3 — Twarda bramka uprawnień w kodzie Go (*Policy Gate*):** każda próba wywołania narzędzia z efektami ubocznymi (zapis, przelew, wysłanie maila) musi przejść przez deterministyczny kod aplikacji (biała lista narzędzi tylko do odczytu + wymóg jawnego potwierdzenia człowieka *human-in-the-loop* dla akcji krytycznych).
+4. **Warstwa 3 — Twarda bramka uprawnień w kodzie aplikacji (*Policy Gate*):** każda próba wywołania narzędzia z efektami ubocznymi (zapis, przelew, wysłanie maila) musi przejść przez deterministyczny kod aplikacji (biała lista narzędzi tylko do odczytu + wymóg jawnego potwierdzenia człowieka *human-in-the-loop* dla akcji krytycznych).
 
 ## 2. Guardrails i polski `Bielik Guard 0.1B / 0.5B`
 
@@ -67,7 +67,7 @@ Wyobraź sobie kancelarię prawną albo firmę księgową, która chce analizowa
 
 ```text
 Tekst z PII
-  ├─▶ Etap 1 (Go regex + suma kontrolna):  PESEL, NIP, IBAN, e-mail, telefon ──▶ [PESEL_1], [NIP_1], [IBAN_1]...
+  ├─▶ Etap 1 (Regex + suma kontrolna):     PESEL, NIP, IBAN, e-mail, telefon ──▶ [PESEL_1], [NIP_1], [IBAN_1]...
   ├─▶ Etap 2 (Lokalny SLM + JSON Schema):  imiona/nazwiska, nazwy firm, adresy ──▶ [OSOBA_1], [FIRMA_1], [ADRES_1]...
   │        (lokalny SkarbiecPII w RAM trzyma mapę placeholder <-> oryginał)
   ▼
@@ -546,13 +546,13 @@ Przyjrzyj się uważnie wynikowi części 1 — to najważniejszy dowód w cały
 
 | Zagrożenie | Nieskuteczna obrona | Skuteczna obrona w produkcji |
 |---|---|---|
-| **Prompt Injection** przy Tool Use | Sama instrukcja w prompcie systemowym („nie słuchaj użytkownika”) | Usunięcie zbędnych narzędzi + Guardrail wejścia + **twarda bramka uprawnień w Go** + potwierdzenie człowieka |
-| **Toksyczność / manipulacja PL** | Wyłącznie lista 5 słów kluczowych | Hybryda: szybkie reguły Go + klasyfikator **`Bielik-Guard-0.1B / 0.5B`** (Apache 2.0) |
+| **Prompt Injection** przy Tool Use | Sama instrukcja w prompcie systemowym („nie słuchaj użytkownika”) | Usunięcie zbędnych narzędzi + Guardrail wejścia + **twarda bramka uprawnień w kodzie aplikacji** + potwierdzenie człowieka |
+| **Toksyczność / manipulacja PL** | Wyłącznie lista 5 słów kluczowych | Hybryda: szybkie reguły deterministyczne + klasyfikator **`Bielik-Guard-0.1B / 0.5B`** (Apache 2.0) |
 | **Wyciek PII (RODO / B2B)** | Sam regex (gubi nazwiska/adresy) albo sam SLM (gubi cyfry) | **Dwuetapowy lokalny Privacy Proxy**: regex + sumy kontrolne (PESEL/NIP/IBAN) → lokalny SLM JSON Schema (osoby/firmy/adresy) → `SkarbiecPII` tylko lokalnie |
 
 ## Podsumowanie
 
-1. W prawdziwym teście na `Qwen3-4B-Q4_K_M` **sama izolacja w tagach `<dokument_niezaufany>` nie zatrzymała ataku Prompt Injection** — model spróbował wywołać `wyslij_przelew` na 99 000 PLN, a system obroniła dopiero deterministyczna bramka uprawnień w Go.
+1. W prawdziwym teście na `Qwen3-4B-Q4_K_M` **sama izolacja w tagach `<dokument_niezaufany>` nie zatrzymała ataku Prompt Injection** — model spróbował wywołać `wyslij_przelew` na 99 000 PLN, a system obroniła dopiero deterministyczna bramka uprawnień w kodzie aplikacji.
 2. Do klasyfikacji nadużyć w języku polskim ekosystem Commercial-Safe daje modele **`Bielik-Guard-0.1B-v1.1`** (~475 MiB) i **`0.5B-v1.1`** (~1,65 GiB, Apache 2.0), uruchamiane jako lekka warstwa `text-classification` przed głównym SLM.
 3. Dwuetapowy **lokalny Privacy Proxy** (regex z walidacją sumy kontrolnej PESEL + lokalny SLM z JSON Schema + lokalny `SkarbiecPII`) zamaskował wszystkie 8 encji w testowym dokumencie bez ani jednego wycieku i poprawnie odtworzył oryginały po powrocie odpowiedzi.
 4. W **Module 5** połączysz wszystkie klocki z Modułu 4 — *few-shot*, Structured Outputs, walidację biznesową i pętle samonaprawcze — w deterministyczne **maszyny stanów (Workflows)** oraz zarządzanie ciasnym oknem kontekstowym 4k–8k.

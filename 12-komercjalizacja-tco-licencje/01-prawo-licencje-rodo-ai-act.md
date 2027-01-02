@@ -93,7 +93,7 @@ Nie sprzedawaj klientowi „kwantyzacji Q4_K_M ani GGUF” — sprzedawaj mu **r
 |---|---|
 | Czy dane opuszczają firmę / UE? | **Nie** — 100% przetwarzania lokalnego (on-premise / on-device) |
 | Czy licencja pozwala na sprzedaż i fine-tuning? | **Tak** — wyłącznie **Apache 2.0 / MIT / BSD / CC0** + `AI_BOM` |
-| Jak przeciwdziałacie halucynacjom i błędom? | JSON Schema + walidator Go + bramka rerankera + *human-in-the-loop* |
+| Jak przeciwdziałacie halucynacjom i błędom? | JSON Schema + deterministyczny walidator w aplikacji + bramka rerankera + *human-in-the-loop* |
 | Co trafia do logów diagnostycznych? | Tylko metryki liczbowe i skrót SHA-256 (zero surowych PII) |
 
 ## Podsumowanie

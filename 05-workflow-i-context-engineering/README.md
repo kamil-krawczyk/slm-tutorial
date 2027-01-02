@@ -1,6 +1,6 @@
 # Moduł 5: Wzorce Workflow i Context Engineering dla SLM
 
-Celem tego modułu jest zastąpienie zawodnych, otwartych „wolnych agentów” niezawodnymi, deterministycznymi **maszynami stanów (Workflows)** w Go z pętlą samonaprawczą (*retry with error feedback*) oraz nauczenie się **Context Engineeringu** dla ciasnych okien kontekstowych `4k–8k` (kluczowych na Profilu NEO 8 GB).
+Celem tego modułu jest zastąpienie zawodnych, otwartych „wolnych agentów” niezawodnymi, deterministycznymi **maszynami stanów (Workflows)** (implementowanymi w przykładach w Go) z pętlą samonaprawczą (*retry with error feedback*) oraz nauczenie się **Context Engineeringu** dla ciasnych okien kontekstowych `4k–8k` (kluczowych na Profilu NEO 8 GB).
 
 ## Wymagania wstępne i środowisko
 
@@ -25,7 +25,7 @@ nix-shell
 | Zagadnienie | Lekcja i sekcja |
 |---|---|
 | Dlaczego otwarta autonomia słabo działa na modelach `1B–8B` (pętle, gubienie celu) | [01-maszyny-stanow-workflows.md — sekcja 1](01-maszyny-stanow-workflows.md#1-dlaczego-wolne-agenty-zawodzą-na-modelach-1b8b) |
-| Wzorce produkcyjne: **Router → Ekstraktor → Walidator → Generator** sterowane kodem w Go | [01-maszyny-stanow-workflows.md — sekcje 2 i 3](01-maszyny-stanow-workflows.md#2-wzorzec-produkcyjny-router--ekstraktor--walidator--generator) |
+| Wzorce produkcyjne: **Router → Ekstraktor → Walidator → Generator** sterowane kodem aplikacji | [01-maszyny-stanow-workflows.md — sekcje 2 i 3](01-maszyny-stanow-workflows.md#2-wzorzec-produkcyjny-router--ekstraktor--walidator--generator) |
 | Pętle samonaprawcze (*retry with error feedback*) — przekazywanie błędów walidacji do modelu | [01-maszyny-stanow-workflows.md — sekcje 2, 3 i 4](01-maszyny-stanow-workflows.md#4-uruchomienie-na-żywym-qwen3-4b-i-obserwacja-samonaprawy) |
 | Zarządzanie budżetem tokenów w ciasnym oknie `4k–8k` (Profil NEO 8 GB) | [02-context-engineering.md — sekcja 1](02-context-engineering.md#1-dlaczego-okno-4k8k-to-twardy-budżet-a-nie-ograniczenie-do-obejścia) |
 | Strategie pamięci długoterminowej: okna przesuwne, okresowe streszczanie historii, baza lokalna SQLite | [02-context-engineering.md — sekcje 2, 3 i 4](02-context-engineering.md#2-trzy-warstwy-pamięci-w-ciasnym-oknie-kontekstowym) |

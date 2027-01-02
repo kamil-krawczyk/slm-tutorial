@@ -567,9 +567,9 @@ Zwróć uwagę na **chirurgiczną precyzję** tego pipeline’u:
 | Etap lokalnego RAG | Model / narzędzie (Commercial-Safe) | Cel |
 |---|---|---|
 | 1. Chunking + zapis | Podział po akapitach + `15–20%` *overlap* + ID `[plik#nr]` | Czyste, cytowalne jednostki wiedzy |
-| 2. Indeks hybrydowy | BM25 (SQLite `FTS5` / Go) + `Qwen3-Embedding-0.6B` (`609 MiB`) + RRF | Wysoki Recall dla kodów i synonimów naraz |
+| 2. Indeks hybrydowy | BM25 (SQLite `FTS5` / kod aplikacji) + `Qwen3-Embedding-0.6B` (`609 MiB`) + RRF | Wysoki Recall dla kodów i synonimów naraz |
 | 3. Reranking | `bge-reranker-v2-m3-Q4_K_M` (`418 MiB`, `llama-server --reranking`) | Oddzielenie trafnych źródeł (`> 0`) od szumu (`< -5`) |
-| 4. Anty-halucynacja | Bramka progu `score < 0` + `ZweryfikujCytowania` w Go | Gwarantowane „Nie wiem” i zero zmyślonych przypisów |
+| 4. Anty-halucynacja | Bramka progu `score < 0` + deterministyczny audyt cytowań (`ZweryfikujCytowania`) | Gwarantowane „Nie wiem” i zero zmyślonych przypisów |
 
 ## Podsumowanie
 

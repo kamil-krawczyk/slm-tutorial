@@ -51,7 +51,7 @@ Model fizycznie **nie może** wygenerować tokenu łamiącego schemat, ponieważ
 
 W materiałach marketingowych często zobaczysz hasło: *„JSON Schema = zero błędów w produkcji”*. To niebezpieczne uproszczenie. Zanim napiszemy kod, zapamiętaj dwie twarde granice tej techniki:
 
-1. **Ucięcie bufora przez `max_tokens` (`finish_reason == "length"`).** Gramatyka pilnuje poprawności każdego kolejnego tokenu, ale **nie potrafi zmusić modelu, żeby zmieścił się w limicie długości**. Jeśli ustawisz zbyt mały `max_tokens` (albo dokument ma wiele pozycji), serwer brutalnie przerwie generowanie w połowie napisu — a twój `json.Unmarshal` dostanie uszkodzony fragment `{ "brutto_pln": 2460.00, "data`. Dlatego w kodzie Go **zawsze** sprawdzaj `finish_reason != "length"` przed parsowaniem i rezerwuj zapas tokenów!
+1. **Ucięcie bufora przez `max_tokens` (`finish_reason == "length"`).** Gramatyka pilnuje poprawności każdego kolejnego tokenu, ale **nie potrafi zmusić modelu, żeby zmieścił się w limicie długości**. Jeśli ustawisz zbyt mały `max_tokens` (albo dokument ma wiele pozycji), serwer brutalnie przerwie generowanie w połowie napisu — a twój `json.Unmarshal` dostanie uszkodzony fragment `{ "brutto_pln": 2460.00, "data`. Dlatego w kodzie aplikacji **zawsze** sprawdzaj `finish_reason != "length"` przed parsowaniem i rezerwuj zapas tokenów!
 2. **Poprawność składniowa ≠ poprawność semantyczna ani biznesowa.** Gramatyka zagwarantuje, że `netto_pln`, `vat_pln` i `brutto_pln` są liczbami, ale **nie sprawdzi**, czy `netto + VAT == brutto` ani czy suma zgadza się z rzeczywistością! Co więcej, zbyt ciasny `enum` bez jasnego opisu kategorii nadal pozwala modelowi wybrać poprawną składniowo, ale merytorycznie błędną etykietę (zaraz zobaczysz to na żywo w naszych pomiarach!). Dlatego po każdym `json.Unmarshal` w produkcji stawiamy **deterministyczny walidator biznesowy w kodzie aplikacji**.
 
 ## 3. Ekstraktor faktur w Go (`02-structured-outputs`)
@@ -346,7 +346,7 @@ Zatrzymaj się przy **trzech** niezwykle ważnych obserwacjach z tego prawdziweg
 2. **Walidacja biznesowa złapała błąd w drugim dokumencie:** w notatce wpisano błędnie `650 PLN` zamiast `615 PLN`. Model grzecznie przepisał liczby z tekstu do poprawnego JSON-a, ale nasz kod `WalidujFakture` natychmiast odrzucił rekord z komunikatem `niespójna suma: 500.00 + 115.00 != 650.00` — dokładnie tak działa pętla walidacji przed zapisem do bazy (w Module 5 przekażemy taki komunikat z powrotem do modelu w pętli samonaprawczej!).
 3. **Subtelna pułapka kolejności pól i semantyki w `enum`!** Zobacz uważnie, co wpisał model w polu `kategoria` dla „hosting serwerów”: `"TRANSPORT"`, a dla „Kurier Szybki S.A.”: `"USLUGI"`! Dlaczego? Spójrz na kolejność kluczy w JSON: serwer ułożył pola alfabetycznie (`brutto_pln`, `data`, `kategoria`, `netto_pln`, `nip`, `numer`, `sprzedawca`...). Kiedy model decydował o polu `kategoria`, nie miał w schemacie żadnego opisu `description`, co oznacza każda kategoria, a dodatkowo pole `sprzedawca` generował dopiero **później**! W produkcji zawsze:
    - dodawaj konkretne definicje kategorii w prompcie systemowym (np. `IT = serwery, hosting, oprogramowanie; TRANSPORT = kurier, przewóz paczek`),
-   - pamiętaj, że **Structured Outputs wymuszają wyłącznie kształt JSON, nigdy jego sens** — semantykę dopinasz przykładami *few-shot* i twardą walidacją w Go.
+   - pamiętaj, że **Structured Outputs wymuszają wyłącznie kształt JSON, nigdy jego sens** — semantykę dopinasz przykładami *few-shot* i twardą walidacją w kodzie aplikacji.
 
 4. **Potwierdzony przypadek brzegowy ucięcia:** przy `max_tokens=24` serwer urwał generowanie w połowie klucza `"data` i ustawił `finish_reason="length"`, co nasza funkcja `WyodrebnijFakture` wyłapała od razu przed wywołaniem `json.Unmarshal`.
 
@@ -381,19 +381,19 @@ Zatrzymaj się przy **trzech** niezwykle ważnych obserwacjach z tego prawdziweg
 
 ## Ściągawka
 
-| Zasada Structured Outputs | Jak wdrożyć w Go / `llama-server` |
+| Zasada Structured Outputs | Jak wdrożyć w aplikacji / `llama-server` |
 |---|---|
 | Gwarancja składni JSON | `response_format: {"type": "json_schema", "json_schema": {"strict": true, ...}}` |
 | Brak dodatkowych pól | `"additionalProperties": false` + jawna tablica `"required"` |
 | Wyłącz tryb myślenia przy ekstrakcji | `chat_template_kwargs: {"enable_thinking": false}` |
 | Ochrona przed uciętym JSON | Sprawdzaj `finish_reason == "length"` przed `json.Unmarshal` |
-| Poprawność biznesowa | Zawsze uruchamiaj walidator w Go (`netto + VAT == brutto`, sumy kontrolne) |
+| Poprawność biznesowa | Zawsze uruchamiaj deterministyczny walidator w kodzie aplikacji (`netto + VAT == brutto`, sumy kontrolne) |
 
 ## Podsumowanie
 
 1. **Structured Outputs** (JSON Schema / GBNF) maskują logity niedozwolonych tokenów do `-∞` przed losowaniem, eliminując błędy składni JSON i dopiski markdown w odpowiedziach SLM.
 2. Na `Qwen3-4B-Q4_K_M` schemat wymusił poprawny format daty `YYYY-MM-DD`, 10-cyfrowy NIP bez myślników oraz typy liczbowe — ale nasz test pokazał też, że bez definicji kategorii w prompcie model potrafi wybrać składniowo poprawny, lecz merytorycznie błędny element z `enum`.
-3. Zbyt niski `max_tokens` (`24`) ucina odpowiedź w połowie JSON mimo włączonego JSON Schema (`finish_reason == "length"`), a błędów arytmetycznych w źródle nie wyłapie żadna gramatyka — dlatego zawsze łącz **JSON Schema + kontrolę `finish_reason` + walidator biznesowy w Go**.
+3. Zbyt niski `max_tokens` (`24`) ucina odpowiedź w połowie JSON mimo włączonego JSON Schema (`finish_reason == "length"`), a błędów arytmetycznych w źródle nie wyłapie żadna gramatyka — dlatego zawsze łącz **JSON Schema + kontrolę `finish_reason` + deterministyczny walidator biznesowy w kodzie aplikacji**.
 
 <!-- nawigacja -->
 

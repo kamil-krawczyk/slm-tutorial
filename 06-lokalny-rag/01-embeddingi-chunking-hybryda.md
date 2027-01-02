@@ -71,7 +71,7 @@ Zauważ elegancję RRF: BM25 zwraca liczby z przedziału `[0, 20+]`, a podobień
 
 ### Którą lokalną bazę wektorową wybrać w produkcie?
 
-Do kilkuset lub kilku tysięcy fragmentów (np. dokumentacja jednego projektu lub lokalna baza notatek) prosty odczyt wektorów z pliku/SQLite i policzenie kosinusa w pamięci Go trwa **poniżej 1 milisekundy**! Kiedy korpus rośnie do dziesiątek tysięcy dokumentów, sięgasz po lekką, osadzaną bazę:
+Do kilkuset lub kilku tysięcy fragmentów (np. dokumentacja jednego projektu lub lokalna baza notatek) prosty odczyt wektorów z pliku/SQLite i policzenie kosinusa w pamięci aplikacji trwa **poniżej 1 milisekundy**! Kiedy korpus rośnie do dziesiątek tysięcy dokumentów, sięgasz po lekką, osadzaną bazę:
 
 | Baza lokalna | Licencja | Jak działa? | Kiedy ją wybrać? |
 |---|---|---|---|
@@ -482,7 +482,7 @@ Spójrz na dwie rzeczy w tych wynikach:
 | Składnik wyszukiwania | Rozwiązanie Commercial-Safe | Uwaga praktyczna |
 |---|---|---|
 | Embeddingi PL (NEO i PRO) | `Qwen3-Embedding-0.6B-Q8_0` (`609 MiB`, Apache 2.0) lub `bge-m3` (`605 MiB`, MIT) | W `llama-server` używaj `--embeddings --pooling last` dla Qwen3 |
-| Wyszukiwanie dokładne | BM25 (w Go lub SQLite `FTS5`) | W FTS5 otaczaj kody z myślnikiem cudzysłowem (`"ERR-4092"`) |
+| Wyszukiwanie dokładne | BM25 (w kodzie aplikacji lub SQLite `FTS5`) | W FTS5 otaczaj kody z myślnikiem cudzysłowem (`"ERR-4092"`) |
 | Fuzja wyników | **RRF** — $1 / (60 + \text{poz})$ | Nie wymaga kalibracji skali między BM25 a kosinusem |
 | Baza lokalna | **SQLite (`FTS5` + `sqlite-vec`)** / DuckDB / Qdrant | Na desktop/CLI jeden plik `.db` bez osobnego daemona |
 

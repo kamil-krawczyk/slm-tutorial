@@ -74,7 +74,7 @@ W środowiskach on-premise monitoring nigdy nie może logować treści promptów
 - `slm_requests_degraded_total` — ile żądań obsłużono w trybie zdegradowanym (sygnał, że firma potrzebuje większego sprzętu lub dodatkowego węzła),
 - `slm_requests_rejected_429_total` — ile żądań odrzucono, chroniąc serwer przed OOM i timeoutami.
 
-> **Pułapka:** Nie ustawiaj w `llama-server` flagi `-np 32` na komputerze z `8 GB` lub `16 GB` RAM w nadziei, że obsłuży 32 osoby naraz. Pamięć KV Cache rośnie proporcjonalnie do liczby slotów i długości kontekstu (`-c`). Lepiej uruchomić `4` stabilne sloty z przewidywalnym zużyciem RAM i kontrolować kolejkę w Go przez `BramaObciazenia`, niż doprowadzić do swapa na dysk SSD, który spowalnia wszystkich użytkowników dziesięciokrotnie.
+> **Pułapka:** Nie ustawiaj w `llama-server` flagi `-np 32` na komputerze z `8 GB` lub `16 GB` RAM w nadziei, że obsłuży 32 osoby naraz. Pamięć KV Cache rośnie proporcjonalnie do liczby slotów i długości kontekstu (`-c`). Lepiej uruchomić `4` stabilne sloty z przewidywalnym zużyciem RAM i kontrolować kolejkę po stronie aplikacji (w naszym przykładzie przez `BramaObciazenia`), niż doprowadzić do swapa na dysk SSD, który spowalnia wszystkich użytkowników dziesięciokrotnie.
 
 > **W produkcji:** Zawsze wykonaj co najmniej jedno zapytanie rozgrzewkowe (*warmup*) przed rozpoczęciem właściwego pomiaru obciążeniowego, aby wyeliminować jednorazowy koszt kompilacji shaderów Metal i wczytania stron wag do pamięci fizycznej. W przeciwnym razie pierwszy pomiar zafałszuje `p99`.
 

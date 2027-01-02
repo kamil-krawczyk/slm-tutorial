@@ -62,7 +62,7 @@ Dlaczego cały pipeline zaczyna się od **jednego sztywnego pliku `scenopis.json
 2. **Możesz liczyć hash SHA-256 każdej sceny osobno** — zmiana jednego punktu na slajdzie nr 2 nie wymusza ponownego renderowania scen nr 1 i nr 3!
 3. **Eliminujesz błędy parsowania** — `llama-server` wymusza strukturę na poziomie gramatyki GBNF (`strict: true` z Modułu 4), a nasz walidator w Go (`WalidujScenopis`) dodatkowo sprawdza unikalność ID, minimalną długość narracji, dopuszczalne typy `visual_type` (`slide`, `diagram`, `illustration`) i `animation_style` (`fade`, `slide_up`, `ken_burns`) oraz limit punktów na slajdzie (max 4, żeby tekst nigdy nie wylewał się poza kadr!).
 
-### Dlaczego gramatyka JSON Schema to za mało i potrzebujesz walidatora domenowego w Go?
+### Dlaczego gramatyka JSON Schema to za mało i potrzebujesz walidatora domenowego?
 
 Gramatyka `response_format` (`strict: true`) w `llama-server` gwarantuje poprawność **składniową i typową** (każde pole ma właściwy typ `string` lub `array`, a nawiasy klamrowe zawsze się domykają). Nie chroni jednak przed błędami **semantycznymi i kompozycyjnymi**, które psują gotowy film wideo:
 - model może wygenerować 7 długich punktów (`bullet_points`) na jednym slajdzie, przez co dolne wiersze wyjdą poza krawędź ekranu `1920×1080` lub zostaną zasłonięte przez napisy `.srt`;
@@ -71,7 +71,7 @@ Gramatyka `response_format` (`strict: true`) w `llama-server` gwarantuje poprawn
 
 Dlatego w naszym generatorze `01-scenopis-json/main.go` łączymy dwie warstwy: `llama-server` pilnuje schematu JSON na poziomie samplera, a funkcja `WalidujScenopis` w Go natychmiast weryfikuje niezmienniki domenowe zanim plik `scenopis.json` trafi do syntezy mowy i renderowania. Dodatkowo dobór modelu odbywa się przez `domyslnyModelDualTier` (`SLM_PROFILE=neo` → `Qwen3-4B`, `SLM_PROFILE=pro` → `Qwen3-14B`, z opcjonalnym nadpisaniem `SLM_MODEL`), więc ten sam program działa bez zmian na obu maszynach.
 
-> **Pułapka:** Nie proś małego modelu `4B` o wygenerowanie naraz 25-minutowego odcinka z 40 scenami w jednym wywołaniu. Przy długim wyjściu JSON rośnie ryzyko ucięcia odpowiedzi przez `max_tokens` (co łamie JSON nawet przy gramatyce GBNF!) oraz spada zwięzłość punktów na slajdach. Lepiej podzielić długi materiał na 3–5 sekcji po 4–6 scen i scalić zwalidowane obiekty `Scena` w Go.
+> **Pułapka:** Nie proś małego modelu `4B` o wygenerowanie naraz 25-minutowego odcinka z 40 scenami w jednym wywołaniu. Przy długim wyjściu JSON rośnie ryzyko ucięcia odpowiedzi przez `max_tokens` (co łamie JSON nawet przy gramatyce GBNF!) oraz spada zwięzłość punktów na slajdach. Lepiej podzielić długi materiał na 3–5 sekcji po 4–6 scen i scalić zwalidowane obiekty `Scena` w kodzie aplikacji.
 
 > **W produkcji:** Zawsze zachowuj `scenopis.json` w kontroli wersji (np. Git) obok gotowego filmu. Gdy po miesiącu zechcesz zaktualizować jedną liczbę w scenie nr 3 albo wygenerować wersję anglojęzyczną tego samego odcinka, masz kompletne, tekstowe źródło prawdy bez ponownego montażu ręcznego.
 

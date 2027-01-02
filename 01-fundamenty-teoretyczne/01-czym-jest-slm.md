@@ -110,7 +110,7 @@ flowchart LR
 
 ### Dlaczego prompt systemowy NIE jest twardym zabezpieczeniem
 
-Gdy z aplikacji w Go wysyłasz przez API tablicę wiadomości z wyraźnym podziałem na role — gdzie wiadomość `system` to tzw. **prompt systemowy** (ang. *system prompt*), czyli instrukcja nadrzędna dla modelu:
+Gdy z aplikacji wysyłasz przez API tablicę wiadomości z wyraźnym podziałem na role — gdzie wiadomość `system` to tzw. **prompt systemowy** (ang. *system prompt*), czyli instrukcja nadrzędna dla modelu:
 
 ```json
 [
@@ -127,10 +127,10 @@ To, że model zazwyczaj bardziej słucha instrukcji z bloku `system` niż tekstu
 
 Stąd płynie fundamentalna zasada projektowania aplikacji z SLM: **prompt systemowy służy do sterowania stylem i zadaniem, ale nigdy nie zastępuje kodu bezpieczeństwa**. Wszystkie twarde wymagania:
 - **kontrola dostępu** (ACL, ang. *Access Control List* — które dokumenty wolno w ogóle przekazać modelowi dla danego użytkownika),
-- **walidacja formatu i wartości** (np. sprawdzenie w Go, czy odpowiedź to poprawny JSON z dozwoloną kategorią),
+- **walidacja formatu i wartości** (np. sprawdzenie po stronie aplikacji, czy odpowiedź to poprawny JSON z dozwoloną kategorią),
 - **uprawnienia do wykonywania akcji** (np. czy użytkownik może zmodyfikować rekord w bazie),
 
-muszą być zawsze egzekwowane w deterministycznym kodzie aplikacji w Go — przed wysłaniem promptu i po odebraniu odpowiedzi. Zbudujesz takie warstwy ochronne w modułach 4 i 13.
+muszą być zawsze egzekwowane w deterministycznym kodzie aplikacji — przed wysłaniem promptu i po odebraniu odpowiedzi. Zbudujesz takie warstwy ochronne (w naszych przykładach w Go) w modułach 4 i 13.
 
 ### Bezstanowość (*Statelessness*) serwera inferencji: skąd się bierze „pamięć czatu”
 
@@ -159,7 +159,7 @@ Dla programisty ma to trzy bezpośrednie konsekwencje w codziennej pracy:
 
 - **Rosnący koszt i limit okna kontekstowego:** z każdą kolejną turą zapytanie jest dłuższe, aż w końcu zbliży się do limitu okna kontekstowego ustawionego na serwerze (w naszym ćwiczeniu za chwilę będzie to `--ctx-size 2048`). Dłuższy prompt oznacza też większe zużycie pamięci RAM. Dlatego w długich rozmowach aplikacja musi aktywnie zarządzać historią — np. przesyłać tylko ostatnie kilka tur albo streszczać starsze wiadomości (zajmiesz się tym w module 5).
 - **Wydajność bez psucia bezstanowości:** choć z punktu widzenia protokołu HTTP wysyłasz pełną tablicę `messages` w każdej turze, nowoczesne silniki (w tym `llama-server`) rozpoznają niezmieniony początek promptu i potrafią ponownie wykorzystać jego wyliczony stan w pamięci podręcznej (*Prefix Caching*, moduł 3). To jednak tylko optymalizacja po stronie silnika — aplikacja nadal odpowiada za dostarczanie kompletnego kontekstu.
-- **Czysta izolacja danych między użytkownikami:** skoro model nie zapamiętuje zapytań w wagach ani nie dzieli stanu sesji między niezależnymi wywołaniami HTTP, dane z dokumentu jednego klienta nie „przeciekną” same z siebie do odpowiedzi dla innego klienta — o ile Twój kod w Go nie pomiesza ich tablic `messages`.
+- **Czysta izolacja danych między użytkownikami:** skoro model nie zapamiętuje zapytań w wagach ani nie dzieli stanu sesji między niezależnymi wywołaniami HTTP, dane z dokumentu jednego klienta nie „przeciekną” same z siebie do odpowiedzi dla innego klienta — o ile kod Twojej aplikacji nie pomiesza ich tablic `messages`.
 
 Mając ten obraz pod maską, zbudujmy teraz mały program pomiarowy w Go i sprawdźmy różnicę między przetwarzaniem kontekstu a wiedzą z pamięci wag na żywych modelach.
 
@@ -835,7 +835,7 @@ Z tej tabeli płyną cztery twarde wnioski inżynierskie:
 3. **Dostarczenie kontekstu bije zwiększanie rozmiaru modelu.** Gdy ten sam czteromiliardowy model dostał krótką tabelę RFC w prompcie (`-kontekst-fakty`), jego wynik w Zestawie B skoczył z **0/8 do 8/8**, a średni czas zapytania praktycznie się nie zmienił (243–256 ms). Mały model zasilony właściwym fragmentem danych pokonał ponad trzy razy większy model pytany z pamięci.
 4. **Mały model w zadaniu zamkniętym jest bardzo blisko większego, ale bardziej wrażliwy na niejasną granicę.** W Zestawie A `Qwen3-4B` poprawnie wyciągnął 8/8 kategorii, 8/8 kwot w złotych i 8/8 poprawnych obiektów JSON. Jedyna pomyłka to przypadek `E7` („Nie dostałem jeszcze faktury za abonament 89 zł za listopad. Jak będzie chwila w tym miesiącu, podeślijcie PDF.”), w którym model ustawił `pilne: true` mimo dopisku „jak będzie chwila w tym miesiącu”. W ćwiczeniu 2 sprawdzisz, co działa lepiej w naprawie takiego przypadku: dopisanie kolejnej reguły słownej czy podanie dwóch konkretnych przykładów (**few-shot**, ang. *few-shot prompting*).
 
-> **Pułapka:** nie oceniaj jakości modelu na jednym prompcie wpisanym ręcznie w czacie. Gdybyś sprawdził `Qwen3-4B` tylko na przypadkach `E1`–`E6`, uznałbyś, że daje 100% trafności; gdybyś sprawdził go tylko na `F1`, uznałbyś, że do niczego się nie nadaje. Nawet prosty, 8-elementowy zestaw testowy w Go natychmiast pokazuje granicę możliwości modelu.
+> **Pułapka:** nie oceniaj jakości modelu na jednym prompcie wpisanym ręcznie w czacie. Gdybyś sprawdził `Qwen3-4B` tylko na przypadkach `E1`–`E6`, uznałbyś, że daje 100% trafności; gdybyś sprawdził go tylko na `F1`, uznałbyś, że do niczego się nie nadaje. Nawet prosty, 8-elementowy zestaw testowy natychmiast pokazuje granicę możliwości modelu.
 
 ## 5. Kiedy NIE używać małego modelu
 

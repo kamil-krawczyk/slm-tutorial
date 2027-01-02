@@ -31,7 +31,7 @@ Powód nie leży w tym, że mały model „jest głupi”, lecz w tym, **jak pra
 
 Różnica między modelem frontier a lokalnym SLM `1.5B–8B` sprowadza się do czterech praktycznych praw inżynierii promptów:
 
-1. **Jedno zadanie na jedno wywołanie (dekompozycja).** Wielki model potrafi w jednym przebiegu przeczytać maila, zaklasyfikować go, sprawdzić poprawność NIP-u i napisać odpowiedź. Model 4B przy takim łączonym poleceniu zaczyna gubić trzeci i czwarty wymóg. Zamiast jednego wielkiego promptu rozbij proces na **3–4 krótkie, wyspecjalizowane wywołania** połączone kodem Go (pełną architekturę takich maszyn stanów zbudujemy w Module 5).
+1. **Jedno zadanie na jedno wywołanie (dekompozycja).** Wielki model potrafi w jednym przebiegu przeczytać maila, zaklasyfikować go, sprawdzić poprawność NIP-u i napisać odpowiedź. Model 4B przy takim łączonym poleceniu zaczyna gubić trzeci i czwarty wymóg. Zamiast jednego wielkiego promptu rozbij proces na **3–4 krótkie, wyspecjalizowane wywołania** połączone kodem aplikacji (pełną architekturę takich maszyn stanów zbudujemy w Module 5).
 2. **Konkretne przykłady *few-shot* biją długi opis reguł na głowę.** Zamiast tłumaczyć w 150 słowach, jak ma wyglądać wyjście (*„Nie dodawaj kropek, nie używaj pełnych zdań, zachowaj wielkie litery...”*), pokaż modelowi **3–5 konkretnych par `Wejście -> Wyjście`**. Mechanizm uwagi w Transformerze naśladuje wzorzec z przykładów znacznie celniej niż abstrakcyjne zakazy (zjawisko *in-context learning*).
 3. **Unikaj zaprzeczeń („nie pisz...”).** Małe modele słabiej przetwarzają wielokrotne przeczenia (*„Nie zwracaj wyjaśnień, nie używaj markdownu, nie pisz po angielsku”*). Znacznie skuteczniej działa pozytywna dyrektywa: *„Zwróć wyłącznie jedno słowo z listy: FAKTURA, AWARIA, REKLAMACJA, INNE”* poparta czterema przykładami.
 4. **Długie instrukcje rozmywają uwagę (*Lost in the Middle*).** W małych modelach najlepiej pamiętany jest sam początek promptu systemowego oraz sam koniec wiadomości użytkownika. Najważniejszy format wyjścia powtarzaj krótko na samym końcu instrukcji.
@@ -45,7 +45,7 @@ To potężne narzędzie, ale nieumiejętnie użyte potrafi zniszczyć latencję 
 - **Kiedy WŁĄCZAĆ myślenie i jak je limitować:** przy zadaniach wieloetapowych (analiza logiki kodu, wyszukiwanie sprzeczności w umowie, planowanie). Nawet wtedy **nigdy nie zostawiaj nieograniczonego myślenia w produkcji**:
   1. W `llama-server 1.1.1` używaj flagi **`--reasoning-budget N`** (np. `--reasoning-budget 256`), która po `N` tokenach rozumowania automatycznie domyka fazę myślenia i przełącza model na generowanie właściwej odpowiedzi `content`.
   2. Zgodnie z kartą `Qwen3` przy włączonym trybie myślenia **nie używaj `temperature = 0` (greedy)** — zachłanny wybór w `<think>` sprzyja zapętlaniu się w kółko (*„Wait, let me double check...”*); stosuj `temperature = 0.6` i zawsze pilnuj, by `max_tokens` było wyraźnie większe niż budżet samego myślenia.
-  3. Zawsze sprawdzaj w kodzie Go, czy `finish_reason != "length"` oraz czy pole `content` nie jest puste (co oznacza, że cały limit poszedł w `reasoning_content`).
+  3. Zawsze sprawdzaj w kodzie aplikacji, czy `finish_reason != "length"` oraz czy pole `content` nie jest puste (co oznacza, że cały limit poszedł w `reasoning_content`).
 
 ## 3. Eksperyment w Go: Zero-shot vs Few-shot i Thinking Budget
 
@@ -360,7 +360,7 @@ Te liczby mówią więcej niż sto stron teorii — przeanalizuj obie tabele:
 2. **Co pokazał Eksperyment 2 (oraz dodatkowy test `--reasoning-budget 256`)?**
    - W domyślnym trybie bez twardego limitu budżetu myślenia `Qwen3-4B` potrafił wpaść w nadmierne sprawdzanie samego siebie i spalić nawet `1 024` tokeny w bloku `<think>` (zwracając puste `content: ""` i `finish_reason: "length"`).
    - Kiedy uruchomiliśmy `llama-server` z flagą **`--reasoning-budget 256`**, serwer po `256` tokenach myślenia (`1 003` znaków w `reasoning_content`) automatycznie zamknął fazę myślenia i przełączył model na `content`, w którym model poprawnie policzył `180 * 10 = 1800` (choć mały 4B w swoim monologu zaczął ponownie weryfikować wynik).
-   - Wniosek dla inżyniera: **małe modele `4B` nie służą do 1000-tokenowego filozofowania nad arytmetyką**. Albo wyłączaj `<think>` i stosuj twardy schemat (Lekcja 2), albo oddawaj obliczenia deterministycznemu narzędziu w Go (Lekcja 3), a gdy naprawdę potrzebujesz `<think>` na złożonej analizie — sięgaj po profil PRO (`14B–32B`) i **zawsze ustawiaj `--reasoning-budget`**.
+   - Wniosek dla inżyniera: **małe modele `4B` nie służą do 1000-tokenowego filozofowania nad arytmetyką**. Albo wyłączaj `<think>` i stosuj twardy schemat (Lekcja 2), albo oddawaj obliczenia deterministycznemu narzędziu po stronie aplikacji (Lekcja 3), a gdy naprawdę potrzebujesz `<think>` na złożonej analizie — sięgaj po profil PRO (`14B–32B`) i **zawsze ustawiaj `--reasoning-budget`**.
 
 ## Ćwiczenia
 
@@ -385,7 +385,7 @@ Te liczby mówią więcej niż sto stron teorii — przeanalizuj obie tabele:
 | Klasyfikacja, routing, tagowanie, PII | **`enable_thinking: false`** | Krótki prompt + 3–5 przykładów *few-shot* (albo GBNF/JSON Schema) |
 | Ekstrakcja danych z faktur i maili | **`enable_thinking: false`** | JSON Schema + konkretne opisy kategorii (Lekcja 2) |
 | Złożona analiza / logika (profil PRO 14B–32B) | **`enable_thinking: true`** | `--reasoning-budget N` + `temperature: 0.6` + kontrola `finish_reason` |
-| Arytmetyka i dane z baz | **`enable_thinking: false`** | Wywołanie narzędzia MCP w Go (Lekcja 3) |
+| Arytmetyka i dane z baz | **`enable_thinking: false`** | Wywołanie deterministycznego narzędzia MCP (Lekcja 3) |
 
 ## Podsumowanie
 
