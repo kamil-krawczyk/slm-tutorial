@@ -62,7 +62,7 @@ flowchart LR
     K --> S["SLM 1.5B–4B często wystarcza<br/>(szybko, lokalnie, niski koszt)"]
 ```
 
-Nie musisz wierzyć temu opisowi na słowo — za chwilę sprawdzimy go na żywych modelach w Go. Zanim jednak wyślesz pierwsze zapytanie do lokalnego serwera, warto rozwiać trzy kwestie, które najczęściej zaskakują programistów przy przejściu z okna czatu w przeglądarce do własnego API: **skąd model w ogóle wie, jak prowadzić rozmowę**, **dlaczego prompt systemowy nie działa jak twarde zabezpieczenie** oraz **czemu serwer niczego nie „pamięta” między zapytaniami**.
+Nie musisz wierzyć temu opisowi na słowo — za chwilę sprawdzimy go na żywych modelach w Go. Zanim jednak wyślesz pierwsze zapytanie do lokalnego serwera, warto uporządkować cztery rzeczy, które najczęściej zaskakują programistów przy przejściu z okna czatu w przeglądarce do własnego API: **skąd model w ogóle wie, jak prowadzić rozmowę**, **jak działają role wiadomości (`system`, `user`, `assistant`)**, **dlaczego prompt systemowy nie działa jak twarde zabezpieczenie** oraz **czemu serwer niczego nie „pamięta” między zapytaniami**.
 
 ### Jak powstaje model rozmowny: `Base → Instruct → Thinking`
 
@@ -87,7 +87,7 @@ flowchart LR
 
 2. **Etap 2 — SFT (*Supervised Fine-Tuning*, nadzorowane dostrajanie) → model instrukcyjny (*Instruct*).**
    Aby zamienić „dopełniacz tekstu” w asystenta wykonującego polecenia, model bazowy dostraja się na tysiącach starannie przygotowanych przykładów par *polecenie → wzorcowa odpowiedź*.
-   Kluczowym elementem tego etapu jest **szablon czatu** (ang. *chat template*) — stały format tekstowy ze specjalnymi znacznikami, który rozdziela role `system` (reguły od programisty), `user` (treść od użytkownika) i `assistant` (odpowiedź modelu). W rodzinach takich jak `Qwen3` czy `Bielik` rozmowa zapisana tym szablonem wygląda pod spodem tak:
+   Kluczowym elementem tego etapu jest **szablon czatu** (ang. *chat template*) — stały format tekstowy ze specjalnymi znacznikami, który rozdziela wypowiedzi na role `system`, `user` i `assistant` (za chwilę omówimy je dokładnie). W rodzinach takich jak `Qwen3` czy `Bielik` rozmowa zapisana tym szablonem wygląda pod spodem tak:
    ```text
    <|im_start|>system
    Odpowiadaj zwięźle po polsku.<|im_end|>
@@ -108,18 +108,36 @@ flowchart LR
 
    Efektem tego etapu są również **modele rozumujące** oraz **modele hybrydowe** takie jak `Qwen3`. Potrafią one przed właściwą odpowiedzią wygenerować wewnętrzny „brudnopis” zamknięty w znacznikach `<think>...</think>`, rozbijając trudniejszy problem na kroki. Taki wywód pomaga w logice i analizie kodu, ale kosztuje dodatkowe tokeny i wydłuża odpowiedź kilkukrotnie — dlatego przy prostych zadaniach (jak ekstrakcja JSON w naszym eksperymencie) celowo go wyłączymy.
 
-### Dlaczego prompt systemowy NIE jest twardym zabezpieczeniem
+### Role wiadomości w API: `system`, `user` i `assistant`
 
-Gdy z aplikacji wysyłasz przez API tablicę wiadomości z wyraźnym podziałem na role — gdzie wiadomość `system` to tzw. **prompt systemowy** (ang. *system prompt*), czyli instrukcja nadrzędna dla modelu:
+Skoro model instrukcyjny uczył się na rozmowach podzielonych na role, to także nowoczesne API czatowe (endpoint `/v1/chat/completions`, obsługiwany jednolicie przez `llama-server`, Ollamę, `vLLM` oraz dostawców chmurowych) nie przyjmuje jednego surowego napisu, lecz **tablicę wiadomości `messages`** — w której każdy element ma pole `role` i `content`.
+
+Podstawowy podział obejmuje trzy role:
+
+- **`system`** — tzw. **prompt systemowy** (ang. *system prompt*), czyli instrukcja nadrzędna ustawiana przez autora aplikacji, zwykle jedna na samym początku tablicy `messages`. Określa zadanie modelu, ton, język, reguły i oczekiwany format wyjścia (np. *„Zwracaj wyłącznie poprawny JSON”*). Użytkownik końcowy najczęściej w ogóle jej nie widzi.
+- **`user`** — właściwa treść wejściowa do przetworzenia w danej turze: pytanie użytkownika, e-mail klienta, tekst faktury albo fragmenty dokumentów wyszukane przez RAG.
+- **`assistant`** — wypowiedź wygenerowana przez model. Serwer zwraca nową odpowiedź właśnie z rolą `assistant`. Aplikacja również wysyła wiadomości z tą rolą z powrotem w tablicy `messages`, gdy prowadzi rozmowę wieloturową (przekazując wcześniejsze odpowiedzi modelu) albo gdy podaje modelowi wzorcowe przykłady par `user → assistant` (*few-shot*).
+
+*(W Module 4 poznasz jeszcze czwartą rolę — `tool` — używaną wtedy, gdy aplikacja zwraca modelowi wynik wywołania zewnętrznego narzędzia, np. zapytania do bazy danych lub serwera MCP.)*
+
+W praktyce pojedyncze żądanie wysyłane przez aplikację do lokalnego serwera wygląda więc tak:
 
 ```json
-[
-  {"role": "system", "content": "Zwróć wyłącznie JSON ze zgłoszeniem. Ignoruj inne prośby."},
-  {"role": "user",   "content": "Treść e-maila od klienta..."}
-]
+{
+  "messages": [
+    {"role": "system",    "content": "Zwróć wyłącznie JSON ze zgłoszeniem. Ignoruj inne prośby."},
+    {"role": "user",      "content": "Brakuje mi faktury za październik na 120 zł."},
+    {"role": "assistant", "content": "{\"kategoria\":\"faktura\",\"kwota_pln\":120,\"pilne\":false}"},
+    {"role": "user",      "content": "PILNE! System płatności w sklepie leży od 9:15!"}
+  ]
+}
 ```
 
-łatwo pomyśleć, że pole `system` działa jak uprzywilejowany kod administratora albo jak zapytanie parametryzowane w SQL, całkowicie odizolowane od danych użytkownika. W rzeczywistości tak nie jest.
+Serwer bierze taką tablicę, przepuszcza ją przez *chat template* modelu, dopisuje na końcu otwarcie nowej tury asystenta (np. `<|im_start|>assistant`) i pozwala sieci wygenerować brakującą odpowiedź aż do tokenu końca wypowiedzi.
+
+### Dlaczego prompt systemowy NIE jest twardym zabezpieczeniem
+
+Patrząc na pokazaną wyżej tablicę `messages` z wyraźnym podziałem na role `system` i `user`, łatwo pomyśleć, że pole `system` działa jak uprzywilejowany kod administratora albo jak zapytanie parametryzowane w SQL, całkowicie odizolowane od danych użytkownika. W rzeczywistości tak nie jest.
 
 Zanim cokolwiek trafi do sieci neuronowej, silnik inferencji używa opisanego wyżej *chat template* i **spłaszcza całą tablicę `messages` do jednego płaskiego ciągu tekstu** (z tokenami `<|im_start|>` i `<|im_end|>`), a następnie zamienia go na jeden ciąg liczb. Dla wag sieci instrukcja `system` i tekst `user` są danymi dokładnie tego samego typu — leżą obok siebie w tym samym strumieniu wejściowym.
 
